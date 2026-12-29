@@ -1,9 +1,22 @@
 # Starxlz4 Kernel 1.0 RC3 · Standard KernelSU 3.3.2 for Linux 4.9
 
-Starxlz4 · Samsung Exynos 9810 · Linux 4.9.337 · One UI 9 port target
+Starxlz4 · Samsung Exynos 9810 · Linux 4.9.337 · One UI 6 / 7 / 8 / 9
 
-This repository contains the cumulative Starxlz4 RC3 kernel, the integrated KernelSU code, the matching control module, build configurations and recovery installer sources. The working tree already contains the patches. Do not reapply the historical scripts.
+**Supported One UI versions** — One UI 6, One UI 7, One UI 8 and One UI 9
 
+Starxlz4 brings standard KernelSU 3.3.2 to the Exynos Galaxy S9, S9+ and Note9, including Korean variants. Feature availability depends on the ROM and device drivers.
+
+## What's changed since DS-ACK V1.16
+
+- **Performance** — Separate CPU frequency curves for the Cortex-A55 and Exynos M3 clusters, adaptive touch boost and temperature-aware gaming profiles.
+- **Memory** — Four-generation page aging, a Linux 5.15 DAMON backport and ZRAM tuning based on memory pressure.
+- **Power** — Screen-off CPU limits, automatic night and low-battery modes, and battery drain monitoring.
+- **Display and audio** — Brightness handling adapted from DS-ACK 1.12, proximity filtering for wake gestures and wired headphone balance.
+- **Controls** — The optional Starxlz4 Manager WebUI provides per-app profiles, GPU frequency controls and thermal history.
+
+See the [full changelog](CHANGELOG.md) for implementation details.
+
+## Supported devices
 
 | Galaxy | International | Korea | Device |
 | --- | --- | --- | --- |
