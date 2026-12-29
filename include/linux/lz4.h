@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /* LZ4 Kernel Interface
  *
  * Copyright (C) 2013, LG Electronics, Kyungsik Lee <kyungsik.lee@lge.com>
@@ -165,7 +166,7 @@ typedef union {
  *	SIZE OF STATE
  **************************************************************************/
 #define LZ4_MEM_COMPRESS sizeof(LZ4_stream_t)
-#define LZ4HC_MEM_COMPRESS LZ4_STREAMHCSIZE
+#define LZ4HC_MEM_COMPRESS sizeof(LZ4_streamHC_t)
 
 /*-************************************************************************
  *	Compression Functions

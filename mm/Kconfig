@@ -1,3 +1,12 @@
+# Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release.
+config STAR_LRU_GEN
+        bool "Starxlz4 four generation LRU for 4.9"
+        depends on MMU
+        default n
+        help
+          Split each evictable LRU into four age queues per memory group.
+          Preserve classic accounting and drain on severe pressure.
+
 config SELECT_MEMORY_MODEL
 	def_bool y
 	depends on ARCH_SELECT_MEMORY_MODEL
@@ -736,6 +745,13 @@ config DEFERRED_STRUCT_PAGE_INIT
 	  has a potential performance impact on processes running early in the
 	  lifetime of the system until these kthreads finish the
 	  initialisation.
+
+config DAMON
+	bool "DAMON virtual address monitor"
+	depends on DEBUG_FS && MMU && IDLE_PAGE_TRACKING
+
+config DAMON_VADDR
+	def_bool DAMON
 
 config IDLE_PAGE_TRACKING
 	bool "Enable idle page tracking"

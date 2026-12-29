@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  * Compressed RAM block device
  *
@@ -37,6 +38,7 @@
 #include <linux/freezer.h>
 #include <linux/jiffies.h>
 #include <linux/vmstat.h>
+#include <linux/ktime.h>
 #include <linux/statfs.h>
 #include <linux/swap.h>
 #include <linux/swapops.h>
@@ -2385,6 +2387,30 @@ static ssize_t debug_stat_show(struct device *dev,
 	return ret;
 }
 
+/* Measure only synchronous bvec completions. Do not count async
+ * writeback submission time as storage completion latency. */
+static bool star_timing;
+module_param_named(star_timing, star_timing, bool, 0644);
+
+static ssize_t star_perf_show(struct device *dev,
+                struct device_attribute *attr, char *buf)
+{
+        struct zram *zram = dev_to_zram(dev);
+        struct zram_stats *s = &zram->stats;
+        ssize_t len;
+
+        down_read(&zram->init_lock);
+        len = scnprintf(buf, PAGE_SIZE, "%lld %lld %lld %lld %lld %lld\n",
+                        (long long)atomic64_read(&s->num_reads),
+                        (long long)atomic64_read(&s->num_writes),
+                        (long long)atomic64_read(&s->star_sync_count[0]),
+                        (long long)atomic64_read(&s->star_sync_ns[0]),
+                        (long long)atomic64_read(&s->star_sync_count[1]),
+                        (long long)atomic64_read(&s->star_sync_ns[1]));
+        up_read(&zram->init_lock);
+        return len;
+}
+static DEVICE_ATTR_RO(star_perf);
 static DEVICE_ATTR_RO(io_stat);
 static DEVICE_ATTR_RO(mm_stat);
 #ifdef CONFIG_ZRAM_WRITEBACK
@@ -2868,6 +2894,7 @@ static int zram_bvec_rw(struct zram *zram, struct bio_vec *bvec, u32 index,
 {
 	unsigned long start_time = jiffies;
 	int rw_acct = is_write ? REQ_OP_WRITE : REQ_OP_READ;
+        u64 started = READ_ONCE(star_timing) ? ktime_get_ns() : 0;
 	int ret;
 
 	generic_start_io_acct(rw_acct, bvec->bv_len >> SECTOR_SHIFT,
@@ -2882,7 +2909,11 @@ static int zram_bvec_rw(struct zram *zram, struct bio_vec *bvec, u32 index,
 		ret = zram_bvec_write(zram, bvec, index, offset, bio);
 	}
 
-	generic_end_io_acct(rw_acct, &zram->disk->part0, start_time);
+	if (unlikely(started && !ret)) {
+                atomic64_add(ktime_get_ns() - started, &zram->stats.star_sync_ns[is_write]);
+                atomic64_inc(&zram->stats.star_sync_count[is_write]);
+        }
+        generic_end_io_acct(rw_acct, &zram->disk->part0, start_time);
 
 	zram_slot_lock(zram, index);
 	zram_accessed(zram, index);
@@ -3208,6 +3239,7 @@ static struct attribute *zram_disk_attrs[] = {
 	&dev_attr_writeback_limit.attr,
 	&dev_attr_writeback_limit_enable.attr,
 #endif
+	&dev_attr_star_perf.attr,
 	&dev_attr_io_stat.attr,
 	&dev_attr_mm_stat.attr,
 #ifdef CONFIG_ZRAM_WRITEBACK

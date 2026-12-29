@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  * AArch64-specific system calls implementation
  *
@@ -52,6 +53,22 @@ asmlinkage long sys_rt_sigreturn_wrapper(void);
 #define sys_rt_sigreturn	sys_rt_sigreturn_wrapper
 #define sys_personality		sys_arm64_personality
 
+#ifdef CONFIG_KSU
+asmlinkage long k49_sys_read(void);
+#define sys_read k49_sys_read
+asmlinkage long k49_fstat(void);
+#define sys_newfstat k49_fstat
+asmlinkage long k49_faccessat(void);
+#define sys_faccessat k49_faccessat
+asmlinkage long k49_newfstatat(void);
+#define sys_newfstatat k49_newfstatat
+asmlinkage long k49_execve(void);
+#define sys_execve k49_execve
+asmlinkage long k49_execveat(void);
+#define sys_execveat k49_execveat
+asmlinkage long k49_setresuid(void);
+#define sys_setresuid k49_setresuid
+#endif
 #undef __SYSCALL
 #define __SYSCALL(nr, sym)	[nr] = sym,
 

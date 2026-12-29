@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 #ifndef _LINUX_MMZONE_H
 #define _LINUX_MMZONE_H
 
@@ -262,6 +263,10 @@ struct zone_reclaim_stat {
 };
 
 struct lruvec {
+#ifdef CONFIG_STAR_LRU_GEN
+	struct list_head star_young[LRU_UNEVICTABLE][3];
+	unsigned long star_stamp[LRU_UNEVICTABLE];
+#endif
 	struct list_head		lists[NR_LRU_LISTS];
 	struct zone_reclaim_stat	reclaim_stat;
 	/* Evictions & activations on the inactive file list */

@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  *  Copyright (C) 2012, Samsung Electronics Co. Ltd. All Rights Reserved.
  *
@@ -223,6 +224,12 @@ static int ssp_remove_sensor(struct ssp_data *data,
 {
 	u8 uBuf[4];
 	int64_t dSensorDelay = data->adDelayBuf[uChangedSensor];
+#ifdef CONFIG_WAKE_GESTURES
+        if (uChangedSensor == PROXIMITY_SENSOR) {
+                extern void star_proximity(bool near);
+                star_proximity(false);
+        }
+#endif
 
 	ssp_dbg("[SSP]: %s - remove sensor = %lld, current state = %lld\n",
 		__func__, (u64)(1ULL << uChangedSensor), uNewEnable);

@@ -1,8 +1,15 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 #ifndef LINUX_MM_INLINE_H
 #define LINUX_MM_INLINE_H
 
 #include <linux/huge_mm.h>
 #include <linux/swap.h>
+#ifdef CONFIG_STAR_LRU_GEN
+#include <linux/jiffies.h>
+#include <linux/star_age.h>
+#else
+#define star_age_target(v, l, p) (&(v)->lists[l])
+#endif
 
 /**
  * page_is_file_cache - should the page be on a file LRU or anon LRU?
@@ -47,7 +54,7 @@ static __always_inline void add_page_to_lru_list(struct page *page,
 				struct lruvec *lruvec, enum lru_list lru)
 {
 	update_lru_size(lruvec, lru, page_zonenum(page), hpage_nr_pages(page));
-	list_add(&page->lru, &lruvec->lists[lru]);
+	list_add(&page->lru, star_age_target(lruvec, lru, page));
 }
 
 static __always_inline void del_page_from_lru_list(struct page *page,

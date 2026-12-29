@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 #include <linux/cgroup.h>
 #include <linux/err.h>
 #include <linux/kernel.h>
@@ -569,12 +570,14 @@ void schedtune_exit_task(struct task_struct *tsk)
 	unlock_rq_of(rq, tsk, &irq_flags);
 }
 
+#include <linux/star_policy.h>
+extern unsigned int star_policy_state(void);
 int schedtune_cpu_boost(int cpu)
 {
 	struct boost_groups *bg;
 
 	bg = &per_cpu(cpu_boost_groups, cpu);
-	return bg->boost_max;
+	return star_trim(bg->boost_max, star_policy_state());
 }
 
 int schedtune_task_boost(struct task_struct *p)
@@ -591,7 +594,7 @@ int schedtune_task_boost(struct task_struct *p)
 	task_boost = st->boost;
 	rcu_read_unlock();
 
-	return task_boost;
+	return star_trim(task_boost, star_policy_state());
 }
 
 int schedtune_prefer_idle(struct task_struct *p)

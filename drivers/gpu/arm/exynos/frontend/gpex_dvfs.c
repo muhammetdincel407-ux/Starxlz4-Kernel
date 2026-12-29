@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0 */
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 
 /*
  * (C) COPYRIGHT 2021 Samsung Electronics Inc. All rights reserved.
@@ -31,6 +32,8 @@
 #include <gpex_qos.h>
 
 #include "gpu_dvfs_governor.h"
+#include <linux/star_policy.h>
+extern unsigned int star_policy_state(void);
 #include "gpex_dvfs_internal.h"
 
 static struct dvfs_info dvfs;
@@ -118,7 +121,14 @@ static int kbase_platform_dvfs_event(u32 utilisation)
 	if (gpex_pm_get_status(true)) {
 		int clk = 0;
 		gpu_dvfs_calculate_env_data();
-		clk = gpu_dvfs_decide_next_freq(dvfs.env_data.utilization);
+		{
+                        static unsigned int quiet_samples;
+                        unsigned int state = star_policy_state();
+                        unsigned int demand = star_idle_load(dvfs.env_data.utilization,
+                                                            state, &quiet_samples);
+
+                        clk = gpu_dvfs_decide_next_freq(star_gpu_load(demand, state));
+                }
 		gpex_clock_set(clk);
 	}
 	mutex_unlock(&dvfs.handler_lock);

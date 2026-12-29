@@ -1,3 +1,4 @@
+# Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release.
 #
 # Makefile for the linux memory manager.
 #
@@ -114,3 +115,5 @@ obj-$(CONFIG_PAGE_BOOST_RECORDING) += io_record.o
 CFLAGS_backing-dev.o = -Wformat
 CFLAGS_page-writeback.o = -Wformat
 
+
+obj-$(CONFIG_DAMON) += damon/

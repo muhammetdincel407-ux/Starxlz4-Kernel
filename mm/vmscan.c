@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  *  linux/mm/vmscan.c
  *
@@ -60,6 +61,15 @@
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/vmscan.h>
+
+#ifdef CONFIG_STAR_LRU_GEN
+static bool star_adaptive = true;
+module_param_named(star_adaptive, star_adaptive, bool, 0644);
+bool star_age_enabled = true;
+EXPORT_SYMBOL_GPL(star_age_enabled);
+module_param_named(star_age, star_age_enabled, bool, 0644);
+MODULE_PARM_DESC(star_age, "Four generation reclaim queues");
+#endif
 
 struct scan_control {
 	/* How many pages shrink_list() should reclaim */
@@ -1522,9 +1532,38 @@ static unsigned long isolate_lru_pages(unsigned long nr_to_scan,
 	unsigned long nr_skipped[MAX_NR_ZONES] = { 0, };
 	unsigned long scan, nr_pages;
 	LIST_HEAD(pages_skipped);
+#ifdef CONFIG_STAR_LRU_GEN
+        if (lru < LRU_UNEVICTABLE) {
+                if (!READ_ONCE(star_age_enabled) || sc->priority < 4)
+                        star_age_drain(lruvec, lru);
+                else {
+                        int file = is_file_lru(lru) ? 1 : 0;
+                        struct zone_reclaim_stat *stat = &lruvec->reclaim_stat;
+
+                        star_age_rotate(lruvec, lru, jiffies);
+                        /* Under pressure, fold older cohorts first when
+                         * references are sparse. Keep hot pages eligible
+                         * through star_age_ready() even during direct reclaim. */
+                        if (READ_ONCE(star_adaptive) && sc->priority <= 8 &&
+                            stat->recent_scanned[file] >= SWAP_CLUSTER_MAX &&
+                            stat->recent_rotated[file] < stat->recent_scanned[file] / 4) {
+                                struct list_head *g = lruvec->star_young[lru];
+
+                                list_splice_init(&g[0], src);
+                                if (sc->priority <= 6)
+                                        list_splice_init(&g[1], src);
+                        }
+                }
+        }
+#endif
 
 	for (scan = 0; scan < nr_to_scan && nr_taken < nr_to_scan &&
-					!list_empty(src);) {
+					
+#ifdef CONFIG_STAR_LRU_GEN
+                                star_age_ready(lruvec, lru);) {
+#else
+                                !list_empty(src);) {
+#endif
 		struct page *page;
 
 		page = lru_to_page(src);
@@ -1958,7 +1997,7 @@ static void move_active_pages_to_lru(struct lruvec *lruvec,
 
 		nr_pages = hpage_nr_pages(page);
 		update_lru_size(lruvec, lru, page_zonenum(page), nr_pages);
-		list_move(&page->lru, &lruvec->lists[lru]);
+		list_move(&page->lru, star_age_target(lruvec, lru, page));
 		pgmoved += nr_pages;
 
 		if (put_page_testzero(page)) {

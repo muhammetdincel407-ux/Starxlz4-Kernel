@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  * linux/mm/mmzone.c
  *
@@ -91,8 +92,16 @@ void lruvec_init(struct lruvec *lruvec)
 
 	memset(lruvec, 0, sizeof(struct lruvec));
 
-	for_each_lru(lru)
-		INIT_LIST_HEAD(&lruvec->lists[lru]);
+	for_each_lru(lru) {
+#ifdef CONFIG_STAR_LRU_GEN
+                int gen;
+
+                if (lru < LRU_UNEVICTABLE)
+                        for (gen = 0; gen < 3; gen++)
+                                INIT_LIST_HEAD(&lruvec->star_young[lru][gen]);
+#endif
+                INIT_LIST_HEAD(&lruvec->lists[lru]);
+        }
 }
 
 #if defined(CONFIG_NUMA_BALANCING) && !defined(LAST_CPUPID_NOT_IN_PAGE_FLAGS)

@@ -1,6 +1,5 @@
-#!/bin/bash
-
-export ARCH=arm64
-export ANDROID_MAJOR_VERSION=q
-make exynos9810-crownlte_defconfig
-make -j64
+#!/usr/bin/env bash
+# Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release.
+set -eu
+cd "$(dirname "$0")"
+exec bash build.sh "$@"

@@ -1,3 +1,4 @@
+# Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release.
 VERSION = 4
 PATCHLEVEL = 9
 SUBLEVEL = 337
@@ -551,9 +552,6 @@ KBUILD_AFLAGS   += -march=armv8-a+crypto+crc -mcpu=exynos-m3 -mtune=exynos-m3
 KBUILD_LDFLAGS  += -mllvm -march=armv8-a+crypto+crc\
         -mllvm -mcpu=exynos-m3 \
 
-KBUILD_CFLAGS  += -mfloat-abi=hard
-KBUILD_AFLAGS  += -mfloat-abi=hard
-KBUILD_LDFLAGS  += -mllvm -float-abi=hard
 
 
 ifeq ($(cc-name),clang)
@@ -802,7 +800,6 @@ KBUILD_CFLAGS	+= -mllvm -aggressive-ext-opt \
            -mllvm -enable-cse-in-irtranslator \
            -mllvm -enable-cse-in-legalizer \
            -mllvm -scalar-evolution-use-expensive-range-sharpening \
-           -mllvm -loop-rotate-multi \
            -mllvm -enable-interleaved-mem-accesses \
            -mllvm -enable-masked-interleaved-mem-accesses \
            -mllvm -enable-gvn-hoist \

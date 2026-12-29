@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  * Copyright (c) Samsung Electronics Co., Ltd.
  * Gwanghui Lee <gwanghui.lee@samsung.com>
@@ -761,10 +762,27 @@ static int panel_get_brightness(struct backlight_device *bd)
 	return get_actual_brightness(panel_bl, bd->props.brightness);
 }
 
+/* DS-ACK V1.12 display HAL units: boot animation provides the
+ * initial panel value. Later normal-boot updates are in whole steps.
+ * Charger and recovery use panel units throughout. */
+static atomic_t bootanim_set_brightness = ATOMIC_INIT(0);
+
+static noinline int get_fixed_brightness(int value)
+{
+    if (!saved_command_line || !*saved_command_line ||
+        strstr(saved_command_line, "androidboot.mode=charger") ||
+        strstr(saved_command_line, "bootmode=2"))
+        return value;
+    if (unlikely(!atomic_read(&bootanim_set_brightness)) &&
+        atomic_cmpxchg(&bootanim_set_brightness, 0, 1) == 0)
+        return value;
+    return value * 100;
+}
+
 static int panel_set_brightness(struct backlight_device *bd)
 {
 	int ret = 0;
-	int id, brightness = bd->props.brightness;
+	int id, brightness = get_fixed_brightness(bd->props.brightness);
 	struct panel_bl_device *panel_bl = bl_get_data(bd);
 	struct panel_device *panel = to_panel_device(panel_bl);
 

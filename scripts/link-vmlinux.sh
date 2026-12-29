@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release.
 #
 # link vmlinux
 #
@@ -110,7 +111,7 @@ modpost_link()
 		info LD vmlinux.o
 	fi
 
-	${LD} ${KBUILD_LDFLAGS} -r -o ${1} $(modversions) ${objects}
+	${LD} --thinlto-cache-dir=.cache-ksu332 --thinlto-jobs=6 ${KBUILD_LDFLAGS} -r -o ${1} $(modversions) ${objects}
 }
 
 # If CONFIG_LTO_CLANG is selected, we postpone running recordmcount until

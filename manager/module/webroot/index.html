@@ -1,0 +1,129 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Starxlz4</title>
+<style>
+body{background:radial-gradient(ellipse at 80% 0%,#132833,transparent 420px),#07090d;color:#f2f5ff;font:15px system-ui;margin:auto;max-width:580px;padding:48px 16px 60px}small,output{color:#7ae4ce;font-weight:600}h1{font-size:30px;letter-spacing:-1.6px;margin:6px 0}main{display:flex;flex-direction:column}section,pre{background:#141820;padding:16px;border-radius:19px;margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 monospace;color:#cadaee}h3{margin:0 0 10px}button{border:0;border-radius:16px;padding:12px;background:#293143;color:white;font-weight:600;margin:3px}button:active,.on{background:#7ae4ce;color:#101722}input{width:65%;accent-color:#7ae4ce}label{display:flex;align-items:center;justify-content:space-between;margin:12px 0}output{position:sticky;top:0;display:block;background:#07090d;padding:10px}p{color:#a5b1c7;font-size:13px}
+body{padding-top:28px}h1{letter-spacing:-1px;margin:6px 0 12px}summary{cursor:pointer;padding:10px 0}button{min-height:42px}output{font-size:13px;z-index:4;padding:10px 12px;background:#11252a;border:1px solid #28454a;border-radius:14px}section{margin:8px 0;padding:14px;border:1px solid #222934}h3{letter-spacing:-.3px}p{line-height:1.5}input#app{background:#0c1018;color:white;border:1px solid #3a4658}main{margin-top:12px}button:focus-visible{outline:2px solid #ccacff}#hint{min-height:36px}details[open]{margin-top:8px}#stats{margin:4px 0;line-height:1.6}
+.ages{display:flex;gap:3px;margin-bottom:13px}.ages span{padding:9px 0;flex:1;border-radius:7px;background:#243342;text-align:center;font-size:12px}.ages span:nth-child(2){background:#24465b}.ages span:nth-child(3){background:#225d66}.ages span:nth-child(4){background:#79e1c9;color:#05161d}#ages{font-size:13px;color:#a6e8df}section pre{padding:5px 0;color:#b7c5de;margin:10px 0 0}section small+h3{margin:6px 0}
+select{font:inherit;background:#293143;color:white;border-radius:10px;border:none;padding:10px;margin:5px}#monitor{margin-top:16px}#summary{line-height:1.65;font-size:12px}#rules{overflow-wrap:anywhere}#app{max-width:88%}</style>
+<small>EXYNOS 9810 &nbsp; / &nbsp; V1.0 RC3 · KernelSU</small><h1>Starxlz4 Manager</h1>
+<p>Enable Auto for app rules, thermal prediction, touch boost and adaptive storage. Pocket mode has a separate switch.</p>
+<output id=msg>Session controls</output><details><summary>Device readings</summary><pre id=stats></pre></details><button onclick="document.querySelector('details').open=true;refresh()">Refresh</button>
+<section id="monitor"><small>POWER &amp; ACTIVITY</small><pre id="summary"></pre></section><main></main>
+<script>
+const $=s=>document.querySelector(s)
+function exec(a){
+ if(!/^(history7|floor7 [0-9]+|switch7 (wifi7|doze7|lmk7|zstd7) (on|off)|pocketon|pocketoff|nighton|nightoff|lowon|lowoff|limiton|limitoff|wakes|stereo \d{2,3} \d{1,2}|unlock|adapt|fixed|mappings|map [a-zA-Z0-9_.]+ (Stock|Eco|Balanced|Performance|Gaming|Remove)|ageon|ageoff|timeon|timeoff|Stock|Gaming|Balanced|Eco|Performance|save|auto|manual|reset|clear|options|westwood|game [a-zA-Z0-9_.]+|limit (0|4|gpu) [0-9]+|gov [a-zA-Z0-9_]+|bbr|cubic|deadline|cfq|bfq|noop|wake|sleep|soundon|soundoff|status|hp \d{2,3}|rgb \d{1,2} \d{1,2} \d{1,2})$/.test(a))throw Error('Invalid input')
+ if(!window.ksu) return 'Open in KernelSU WebUI'
+ return ksu.exec('sh /data/adb/modules/starxlz4_mgr/control.sh '+a+' 2>&1 | tr "\\n" "~"').replace(/~/g,'\n').trim()||'No response'
+}
+function refresh(){
+ const data=exec('status')
+ $('#stats').textContent=data;draw(data);
+ const lines=data.split('\n')
+ $('#summary').textContent=lines.filter(l=>/^(Session |Suspend |Drain |Screen |Boot guard |Auto |CPU boost |Touch |Adaptive LRU |Read ahead )/.test(l)).join('\n')||'Enable Auto for adaptive controls'
+ $('#features').textContent=lines.filter(l=>/^(Pocket |Night |Background )/.test(l)).join('\n')
+ const gen=lines.find(l=>l.startsWith('Generations '))||'Reading unavailable'
+ $('#ages').textContent=gen.replace(/\bY\b/g,'on').replace(/\bN\b/g,'off')
+ counts.textContent=lines.filter(l=>/^(ZRAM (ratio|reads|used)|Sync )/.test(l)).join('\n')||'No ZRAM readings'
+ if(!data.includes(' | '))$('#msg').textContent=data
+ document.querySelectorAll('button').forEach(b=>b.classList.toggle('on',data.startsWith(b.textContent+' |')))
+}
+function group(title,items,sliders=[]){
+ const s=document.createElement('section')
+ $('main').append(s)
+ s.innerHTML='<h3>'+title+'</h3>'
+ const inputs=sliders.map(([label,min,max,val])=>{
+ const row=document.createElement('label')
+ row.innerHTML=label+'<input type=range min='+min+' max='+max+' value='+val+'><b>'+val+'</b>'
+ s.append(row)
+ const el=row.querySelector('input')
+ el.oninput=()=>row.lastChild.textContent=el.value
+ return el
+ })
+ for(const [name,key] of Object.entries(items)){
+ const b=document.createElement('button')
+ b.textContent=name
+ b.onclick=()=>{
+ if(key==='rgb 0 0 0')inputs.forEach(i=>{i.value=0;i.oninput()})
+ const args=['rgb','hp','stereo'].includes(key)?' '+inputs.map(i=>i.value).join(' '):''
+ if(key==='history7'){let pre=s.querySelector('pre')||document.createElement('pre');pre.textContent=exec(key);s.append(pre);return}
+ $('#msg').textContent=name+' / '+exec(key+args)
+ refresh()
+ }
+ s.append(b)
+ }
+}
+group('CPU profile',{Stock:'Stock',Eco:'Eco',Balanced:'Balanced',Performance:'Performance',Gaming:'Gaming'})
+group('Automation',{'Save profile for boot':'save','Auto on':'auto','Auto off':'manual','Reset settings':'reset'})
+const modes=['Stock','Eco','Balanced','Performance','Gaming']
+const profile=document.querySelector('main section')
+profile.insertAdjacentHTML('beforeend','<p id="hint"></p><svg viewBox="0 0 320 134" style="width:100%" aria-label="Relative CPU demand by input load"><path d="M12 7V115H308 M12 61H308 M160 7V115" stroke="#303b52" fill="none"/><path d="M12 115L308 7" stroke="#8491a9" stroke-dasharray="4 4"/><path id="little" stroke="#7ae4ce" stroke-width="2.6" fill="none"/><path id="big" stroke="#ccacff" stroke-width="2.6" fill="none"/><g fill="#acbbcf" font-size="10"><text x="12" y="131">0%</text><text x="149" y="131">Load</text><text x="283" y="131">100%</text></g></svg><small>A55</small> &nbsp; <small style="color:#ccacff">M3</small> &nbsp; <small style="color:#acbbcf">Stock reference</small>')
+function draw(data){
+ const mode=modes.indexOf(data.split(' | ')[0])
+ const gains=[[0,0],[-6,-14],[4,-4],[9,6],[10,12]][mode]||[0,0]
+ ;['little','big'].forEach((id,i)=>$('#'+id).setAttribute('d','M12 115L160 '+(61-.54*gains[i])+'L308 7'))
+ $('#hint').textContent=mode<0?'No active profile reading':modes[mode]+' / CPU demand curve, not measured frequency'
+}
+const auto=document.querySelector('main section:last-child')
+auto.insertAdjacentHTML('beforeend','<p>Auto follows app rules, switches to Eco with the display off and adjusts swappiness. CPU boost is available in Performance and Gaming. GPU boost is available in Gaming. Heat overrides boosts.</p><h3>App profiles</h3><input id="app" placeholder="com.example.game" autocapitalize="off"><select id="mode">'+['Gaming','Performance','Balanced','Eco','Stock','Remove'].map(n=>'<option>'+n+'</option>').join('')+'</select><button id="addgame">Apply rule</button><button id="clear">Clear rules</button><pre id="rules"></pre><p>Boot guard skips saved settings after an interrupted startup. Reset settings, then reboot to clear session controls.</p><button id="guard">Clear safe mode</button>')
+function rules(){$('#rules').textContent=exec('mappings')}
+$('#addgame').onclick=()=>{const id=$('#app').value.trim();$('#msg').textContent=/^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$/.test(id)?exec('map '+id+' '+$('#mode').value):'Invalid package';rules()}
+$('#clear').onclick=()=>{$('#msg').textContent=exec('clear');rules()}
+$('#guard').onclick=()=>{$('#msg').textContent=exec('unlock');refresh()}
+rules()
+const card=document.createElement('section')
+card.innerHTML='<small>MEMORY / 04</small><h3>Page generations</h3><p>Adaptive aging merges cold queues earlier under pressure when reuse is low. Fixed aging retains the original four-queue timing.</p><div class="ages"><span>Oldest</span><span>Cold</span><span>Warm</span><span>Hot</span></div><b id="ages"></b><p>Classic mode drains existing generations during reclaim. Changes last until reboot.</p>'
+auto.after(card)
+const controls=document.createElement('section')
+controls.innerHTML='<small>POWER POLICIES</small><h3>Daily use</h3><pre id="features"></pre><p>Pocket mode filters screen-off gestures when a recent proximity report is available. The power button stays active.</p><div id="near"></div><p>Auto uses local time. Night idle runs from 23:00 to 07:00 with the screen off. Eco starts at 20% while discharging and ends at 25%.</p><div id="night"></div><div id="low"></div><p>Background quotas apply during games, night idle and low battery if the ROM exposes the background CPU group.</p><div id="limit"></div>'
+auto.after(controls)
+for(const [key,title,prefix] of [['near','Pocket','pocket'],['night','Night','night'],['low','Low battery','low'],['limit','CPU limit','limit']]){
+ for(const dir of ['on','off']){
+ const b=document.createElement('button');b.textContent=title+' '+dir
+ b.onclick=()=>{$('#msg').textContent=b.textContent+' / '+exec(prefix+dir);refresh()}
+ $('#'+key).append(b)
+ }}
+const wakes=document.createElement('section')
+wakes.innerHTML='<small>WAKE SOURCES</small><h3>Time held since boot</h3><p>Top six sources by total time. Durations can overlap.</p><button id="wakecheck">Read counters</button><pre id="wakelist"></pre>'
+controls.after(wakes)
+$('#wakecheck').onclick=()=>$('#wakelist').textContent=exec('wakes')
+for(const [txt,key] of [['Four queues','ageon'],['Classic','ageoff'],['Adaptive aging','adapt'],['Fixed aging','fixed'],['Time ZRAM','timeon'],['Stop timing','timeoff']]){
+ const b=document.createElement('button');b.textContent=txt
+ b.onclick=()=>{$('#msg').textContent=txt+' / '+exec(key);refresh()}
+ card.append(b)
+}
+const counts=document.createElement('pre');card.append(counts)
+for(const row of exec('options').split('\n')){
+ const [key,...values]=row.trim().split(/\s+/)
+ const title=({'0':'Little CPU cap / MHz','4':'Big CPU cap / MHz',gpu:'GPU cap / MHz',gov:'GPU governor'})[key]
+ if(!title)continue
+ const actions={}
+ for(const val of values){
+ if(key==='gov'){if(/^\w+$/.test(val))actions[val]='gov '+val}
+ else if(/^\d+$/.test(val)&&Number(val)>0&&(key!=='gpu'||Number(val)>=385000))actions[Number(val)/1000+' MHz']='limit '+key+' '+val
+ }
+ if(key==='gpu'&&Object.keys(actions).length)actions.Unlock='limit gpu 0'
+ if(Object.keys(actions).length)group(title,actions)
+}
+let live=false
+const btn=document.createElement('button')
+btn.textContent='Live off'
+btn.onclick=()=>{live=!live;if(live)$('details').open=true;btn.textContent=live?'Live on':'Live off';refresh()}
+$('details').after(btn)
+setInterval(()=>{if(live&&!document.hidden)refresh()},4000)
+const floors={'Release':'floor7 0'}
+for(const v of exec('options').split('\n').find(x=>x.startsWith('gpu '))?.split(/\s+/)||[]){
+ if(/^\d+$/.test(v)&&+v>0&&+v<=385000)floors[+v/1000+' MHz']='floor7 '+v
+}
+group('GPU minimum / until reboot',floors)
+group('Idle assist / requires Auto',{'Light Doze on':'switch7 doze7 on','Light Doze off':'switch7 doze7 off','Wi-Fi save on':'switch7 wifi7 on','Wi-Fi save off':'switch7 wifi7 off'})
+group('Memory / optional',{'Adaptive LMKD on':'switch7 lmk7 on','LMKD off':'switch7 lmk7 off','Try ZSTD at boot':'switch7 zstd7 on','ROM default next boot':'switch7 zstd7 off'})
+group('Thermal history / SoC mÃƒâ€šÃ‚Â°C Ãƒâ€šÃ‚Â· battery 0.1Ãƒâ€šÃ‚Â°C',{'Show history':'history7'})
+group('Double tap to wake',{Enable:'wake',Disable:'sleep'})
+group('White balance / reduction',{Apply:'rgb',Reset:'rgb 0 0 0'},['Red','Green','Blue'].map(n=>[n,0,40,0]))
+group('Moro Sound / wired headphones',{Enable:'soundon',Disable:'soundoff','Apply stereo':'stereo'},[['Gain',90,128,110],['Balance',0,40,20]])
+$('main').lastElementChild.insertAdjacentHTML('beforeend','<p>0 favors left, 20 is centered, 40 favors right. Balance lowers the opposite channel.</p>')
+group('TCP congestion control',{Westwood:'westwood',Cubic:'cubic',BBR:'bbr'})
+group('Storage scheduler',{Deadline:'deadline',BFQ:'bfq',CFQ:'cfq',Noop:'noop'})
+refresh()
+</script>
+

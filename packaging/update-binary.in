@@ -1,0 +1,65 @@
+#!/system/bin/sh
+# Starxlz4 - Kernel Exynos 9810
+export PATH=/system/bin:/sbin:/vendor/bin:$PATH
+out=/proc/self/fd/$2
+zip=$3
+ui() { printf 'ui_print %s\nui_print\n' "$*" >> "$out"; }
+fail() { ui "ERROR: $*"; exit 1; }
+ui "================================"
+ui " Starxlz4 Kernel v1.0-RC3 KSU 3.3.2 | One UI"
+ui " Developer: Starxlz4"
+ui " Installer: Starxlz4"
+ui "================================"
+[ -f "$zip" ] || fail "ZIP not found"
+boot=$(getprop ro.bootloader)
+case "$boot" in ''|unknown) boot=$(getprop ro.boot.bootloader);; esac
+case "$boot" in
+ G960F*|G960N*|G965F*|G965N*|N960F*|N960N*) model=$(printf '%.5s' "$boot");;
+ *) fail "Unsupported bootloader: $boot";;
+esac
+case "$model" in
+ G960?) code=starlte; name="Galaxy S9"; family=G960;;
+ G965?) code=star2lte; name="Galaxy S9+"; family=G965;;
+ N960?) code=crownlte; name="Galaxy Note 9"; family=N960;;
+esac
+case "$model" in *N) region=Korea;; *) region=Global;; esac
+ui "Detected device: $name"
+ui "Model: SM-$model ($region)"
+ui "Codename: $code"
+seen=0
+for prop in ro.product.device ro.product.vendor.device ro.product.system.device ro.build.product; do
+ dev=$(getprop "$prop")
+ case "$dev" in
+  "$code"|"$code"ks|"$code"xx|"$code"kskt|"$code"ktt|"$code"lgt) seen=1;;
+  star*|crown*) fail "Device mismatch: $dev";;
+ esac
+done
+[ "$seen" = 1 ] || fail "Could not verify Exynos device"
+case "$(getprop ro.board.platform)" in msm*|sdm*|qcom*) fail "Snapdragon is not supported";; esac
+part=/dev/block/platform/11120000.ufs/by-name/BOOT
+[ -b "$part" ] || fail "Boot partition not found"
+case "$model" in
+@ENTRIES@
+ *) fail "Invalid model";;
+esac
+capacity=$(blockdev --getsize64 "$part") || fail "Cannot read partition size"
+[ "$capacity" -ge "$size" ] || fail "Boot partition too small"
+[ "$(head -c 8 "$part")" = "ANDROID!" ] || fail "Unexpected BOOT header. No changes made."
+umask 077
+tmp=$(mktemp -d /tmp/starfox.XXXXXX) || fail "Cannot create temporary directory"
+img="$tmp/boot.img"
+trap 'rm -f "$img"; rmdir "$tmp"' EXIT
+ui "Starxlz4 - Verifying One UI 9 boot image..."
+unzip -p "$zip" "images/$model.img" > "$img" || fail "Extraction failed"
+[ "$(wc -c < "$img")" -eq "$size" ] || fail "Incomplete image"
+hash=$(sha256sum "$img") || fail "SHA-256 check failed"
+[ "${hash%% *}" = "$expected" ] || fail "Image verification failed"
+ui "Writing boot image..."
+dd if="$img" of="$part" bs=4096 || fail "Write failed"
+sync
+hash=$(head -c "$size" "$part" | sha256sum)
+[ "${hash%% *}" = "$expected" ] || fail "Verification failed. Stay in recovery."
+ui "Installation successful: $name / SM-$model"
+ui "Developer: Starxlz4"
+ui "Verified. Reboot to System."
+exit 0

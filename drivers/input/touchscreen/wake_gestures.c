@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  * drivers/input/touchscreen/wake_gestures.c
  *
@@ -108,15 +109,41 @@ static struct workqueue_struct *dt2w_input_wq;
 static struct work_struct s2w_input_work;
 static struct work_struct dt2w_input_work;
 
+#include <linux/timekeeping.h>
+#include <linux/module.h>
+extern void star_touch_event(void);
+static bool star_pocket;
+static unsigned int star_blocked;
+static u64 star_near_until;
+module_param_named(star_pocket, star_pocket, bool, 0644);
+module_param_named(star_blocked, star_blocked, uint, 0444);
+
+/* Consume existing SSP samples only. Never enable a sensor behind Android's back. */
+void star_proximity(bool near)
+{
+        WRITE_ONCE(star_near_until, near ? ktime_get_boot_ns() + 60ULL * NSEC_PER_SEC : 0);
+}
+EXPORT_SYMBOL_GPL(star_proximity);
 static bool is_suspended(void)
 {
 	return scr_suspended();
+}
+
+static bool star_skip_wake(void)
+{
+        if (!READ_ONCE(star_pocket) || !is_suspended() ||
+            ktime_get_boot_ns() >= READ_ONCE(star_near_until))
+                return false;
+        WRITE_ONCE(star_blocked, READ_ONCE(star_blocked) + 1);
+        return true;
 }
 
 /* Wake Gestures */
 #if (WAKE_GESTURES_ENABLED)
 static void report_gesture(int gest)
 {
+        if (star_skip_wake())
+                return;
 	pwrtrigger_time[1] = pwrtrigger_time[0];
 	pwrtrigger_time[0] = ktime_to_ms(ktime_get());	
 
@@ -130,7 +157,9 @@ static void report_gesture(int gest)
 
 /* PowerKey work func */
 static void wake_presspwr(struct work_struct * wake_presspwr_work) {
-	if (!mutex_trylock(&pwrkeyworklock))
+	if (star_skip_wake())
+                return;
+        if (!mutex_trylock(&pwrkeyworklock))
 		return;
 
 	input_event(wake_dev, EV_KEY, KEY_POWER, 1);
@@ -438,7 +467,9 @@ static void dt2w_input_callback(struct work_struct *unused)
 static void wg_input_event(struct input_handle *handle, unsigned int type,
 				unsigned int code, int value)
 {
-	if (is_suspended() && code == ABS_MT_POSITION_X) {
+	if (type == EV_ABS && code == ABS_MT_TRACKING_ID && value >= 0 && !is_suspended())
+                star_touch_event();
+        if (is_suspended() && code == ABS_MT_POSITION_X) {
 		value -= 5000;
 	}
 	

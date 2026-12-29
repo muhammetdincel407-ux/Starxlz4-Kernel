@@ -1,0 +1,6 @@
+id=starxlz4_mgr
+name=Starxlz4 Manager
+version=v1.0-RC3-KSU332
+versionCode=9
+author=Starxlz4
+description=Exynos 9810 | Open WebUI for controls. Action cycles CPU profiles until reboot.

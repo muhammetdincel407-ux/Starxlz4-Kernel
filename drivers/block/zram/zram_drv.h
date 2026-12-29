@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  * Compressed RAM block device
  *
@@ -78,6 +79,8 @@ struct zram_table_entry {
 };
 
 struct zram_stats {
+        atomic64_t star_sync_ns[2];
+        atomic64_t star_sync_count[2];
 	atomic64_t compr_data_size;	/* compressed size of pages stored */
 	atomic64_t num_reads;	/* failed + successful */
 	atomic64_t num_writes;	/* --do-- */

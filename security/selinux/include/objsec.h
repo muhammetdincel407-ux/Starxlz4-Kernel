@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  *  NSA Security-Enhanced Linux (SELinux) security module
  *
@@ -141,5 +142,16 @@ struct perf_event_security_struct {
 };
 
 extern unsigned int selinux_checkreqprot;
+
+static inline struct inode_security_struct *selinux_inode(
+						const struct inode *inode)
+{
+	return inode->i_security;
+}
+
+static inline struct task_security_struct *selinux_cred(const struct cred *cred)
+{
+	return cred->security;
+}
 
 #endif /* _SELINUX_OBJSEC_H_ */

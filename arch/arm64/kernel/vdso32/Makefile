@@ -1,3 +1,4 @@
+# Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release.
 #
 # Building a vDSO image for AArch32.
 #
@@ -109,7 +110,11 @@ VDSO_LDFLAGS += -Wl,-z,max-page-size=4096 -Wl,-z,common-page-size=4096
 VDSO_LDFLAGS += -nostdlib -shared -mfloat-abi=soft
 VDSO_LDFLAGS += $(call cc32-ldoption,-Wl$(comma)--hash-style=sysv)
 VDSO_LDFLAGS += $(call cc32-ldoption,-Wl$(comma)--build-id)
+ifeq ($(LLVM),1)
+VDSO_LDFLAGS += $(call cc32-ldoption,-fuse-ld=lld)
+else
 VDSO_LDFLAGS += $(call cc32-ldoption,-fuse-ld=bfd)
+endif
 
 
 # Borrow vdsomunge.c from the arm vDSO

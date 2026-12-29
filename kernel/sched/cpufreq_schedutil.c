@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  * CPUFreq governor based on scheduler-provided CPU utilization data.
  *
@@ -30,10 +31,70 @@ unsigned long boosted_cpu_util(int cpu);
 #define cpufreq_disable_fast_switch(x)
 #define LATENCY_MULTIPLIER			(1000)
 
+#include <linux/module.h>
+#include <linux/timekeeping.h>
+#include <linux/star_policy.h>
+
+/* A manager crash must not leave a screen-off cap or a boost behind. */
+static unsigned long star_last_contact, star_touch_end;
+static bool star_repeated;
+
+void star_touch_event(void)
+{
+        unsigned long now = jiffies;
+        unsigned long last = READ_ONCE(star_last_contact);
+        bool repeated = last && time_before(now, last + msecs_to_jiffies(330));
+
+        WRITE_ONCE(star_last_contact, now);
+        WRITE_ONCE(star_repeated, repeated);
+        WRITE_ONCE(star_touch_end, now + msecs_to_jiffies(repeated ? 115 : 70));
+}
+EXPORT_SYMBOL_GPL(star_touch_event);
+
+static unsigned int star_bits;
+static unsigned long star_deadline;
+
+unsigned int star_policy_state(void)
+{
+        if (!time_before(jiffies, READ_ONCE(star_deadline)))
+                return 0;
+        return READ_ONCE(star_bits);
+}
+EXPORT_SYMBOL_GPL(star_policy_state);
+
+static int star_set(const char *val, const struct kernel_param *kp)
+{
+        unsigned int bits;
+
+        if (kstrtouint(val, 10, &bits) || bits > 255)
+                return -EINVAL;
+        WRITE_ONCE(star_bits, bits);
+        WRITE_ONCE(star_deadline, jiffies + 30 * HZ);
+        return 0;
+}
+static int star_get(char *buf, const struct kernel_param *kp)
+{
+        return sprintf(buf, "%u\n", star_policy_state());
+}
+static int star_sleep_get(char *buf, const struct kernel_param *kp)
+{
+        u64 run = ktime_get_ns();
+        u64 boot = ktime_get_boot_ns();
+
+        return sprintf(buf, "%llu %llu\n",
+                       (unsigned long long)(boot > run ? boot - run : 0) / NSEC_PER_SEC,
+                       (unsigned long long)boot / NSEC_PER_SEC);
+}
+static const struct kernel_param_ops star_ops = { .set = star_set, .get = star_get };
+static const struct kernel_param_ops star_sleep_ops = { .get = star_sleep_get };
+module_param_cb(star_state, &star_ops, NULL, 0600);
+module_param_cb(star_sleep, &star_sleep_ops, NULL, 0444);
+
 struct sugov_tunables {
 	struct gov_attr_set attr_set;
 	unsigned int up_rate_limit_us;
 	unsigned int down_rate_limit_us;
+	unsigned int star_profile;
 };
 
 struct sugov_policy {
@@ -49,6 +110,8 @@ struct sugov_policy {
 	s64 down_rate_delay_ns;
 	unsigned int next_freq;
 	unsigned int cached_raw_freq;
+	unsigned int star_last;
+	unsigned long star_until;
 
 	/* The next fields are only needed if fast switch cannot be used. */
 	struct irq_work irq_work;
@@ -230,6 +293,31 @@ static inline unsigned int freqvar_tipping_point(int cpu, unsigned int freq)
  * next_freq (as calculated above) is returned, subject to policy min/max and
  * cpufreq driver limitations.
  */
+/* Exynos 9810: leave idle and saturation unchanged. Adjust the
+ * middle of the utilization curve independently on A55 and M3.
+ * All slopes are positive and limits remain with cpufreq/thermal.
+ */
+static inline unsigned long star_curve(unsigned long util, unsigned long cap,
+                                      unsigned int cpu, unsigned int mode)
+{
+        unsigned long span;
+        int gain;
+
+        if (!mode || util >= cap || !util)
+                return util;
+        span = util < cap - util ? util : cap - util;
+        switch (mode) {
+        case 1: gain = cpu < 4 ? -6 : -14; break; /* Eco */
+        case 2: gain = cpu < 4 ? 4 : -4; break;   /* Balanced */
+        case 3: gain = cpu < 4 ? 9 : 6; break;    /* Performance */
+        case 4: gain = cpu < 4 ? 10 : 12; break;  /* Gaming */
+        default: return util;
+        }
+        if (gain < 0)
+                return util - span * (-gain) / 100;
+        return util + span * gain / 100;
+}
+
 static unsigned int get_next_freq(struct sugov_policy *sg_policy,
 				  unsigned long util, unsigned long max)
 {
@@ -237,7 +325,21 @@ static unsigned int get_next_freq(struct sugov_policy *sg_policy,
 	unsigned int freq = arch_scale_freq_invariant() ?
 				policy->max : policy->cur;
 
+	unsigned int state = star_policy_state();
+        unsigned long raw = util;
+
+        if (!max)
+                return policy->min;
+        util = star_burst(util, max, state, sg_policy->star_last,
+                          jiffies, &sg_policy->star_until);
+        sg_policy->star_last = raw >= max ? 100 : raw * 100 / max;
+	if ((state & STAR_TOUCH) && READ_ONCE(star_touch_end) &&
+            time_before(jiffies, READ_ONCE(star_touch_end)))
+                util = star_contact(util, max, state, READ_ONCE(star_repeated));
+        util = star_curve(util, max, policy->cpu,
+			  READ_ONCE(sg_policy->tunables->star_profile));
 	freq = freqvar_tipping_point(policy->cpu, freq) * util / max;
+        freq = star_ceiling(freq, policy->max, policy->cpu, state);
 
 	if (freq == sg_policy->cached_raw_freq && sg_policy->next_freq != UINT_MAX)
 		return sg_policy->next_freq;
@@ -576,10 +678,31 @@ static ssize_t down_rate_limit_us_store(struct gov_attr_set *attr_set,
 	return count;
 }
 
+static ssize_t star_profile_show(struct gov_attr_set *set, char *buf)
+{
+        struct sugov_tunables *t = to_sugov_tunables(set);
+
+        return sprintf(buf, "%u\n", READ_ONCE(t->star_profile));
+}
+
+static ssize_t star_profile_store(struct gov_attr_set *set,
+                                  const char *buf, size_t count)
+{
+        struct sugov_tunables *t = to_sugov_tunables(set);
+        unsigned int mode;
+
+        if (kstrtouint(buf, 10, &mode) || mode > 4)
+                return -EINVAL;
+        WRITE_ONCE(t->star_profile, mode);
+        return count;
+}
+
+static struct governor_attr star_profile = __ATTR_RW(star_profile);
 static struct governor_attr up_rate_limit_us = __ATTR_RW(up_rate_limit_us);
 static struct governor_attr down_rate_limit_us = __ATTR_RW(down_rate_limit_us);
 
 static struct attribute *sugov_attributes[] = {
+	&star_profile.attr,
 	&up_rate_limit_us.attr,
 	&down_rate_limit_us.attr,
 	NULL
@@ -629,6 +752,8 @@ static struct sugov_tunables *sugov_tunables_alloc(struct sugov_policy *sg_polic
 	struct sugov_tunables *tunables;
 
 	tunables = kzalloc(sizeof(*tunables), GFP_KERNEL);
+	if (tunables)
+		tunables->star_profile = 2;
 	if (tunables) {
 		gov_attr_set_init(&tunables->attr_set, &sg_policy->tunables_hook);
 		if (!have_governor_per_policy())

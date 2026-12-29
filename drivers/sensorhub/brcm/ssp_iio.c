@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  *  Copyright (C) 2012, Samsung Electronics Co. Ltd. All Rights Reserved.
  *
@@ -319,7 +320,13 @@ void report_prox_data(struct ssp_data *data, struct sensor_value *proxdata)
 
         usleep_range(500, 1000);
 
-	report_iio_data(data, PROXIMITY_SENSOR, proxdata);
+	#ifdef CONFIG_WAKE_GESTURES
+        {
+                extern void star_proximity(bool near);
+                star_proximity(proxdata->prox_detect == 1);
+        }
+#endif
+        report_iio_data(data, PROXIMITY_SENSOR, proxdata);
 	wake_lock_timeout(&data->ssp_wake_lock, 0.3*HZ);
 
         ts_high = (u32)((proxdata->timestamp)>>32);

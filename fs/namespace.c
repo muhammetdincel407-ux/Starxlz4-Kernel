@@ -1,3 +1,4 @@
+/* Modified by Starxlz4 on 2026-12-29 for the Exynos 9810 RC3 release. */
 /*
  *  linux/fs/namespace.c
  *
@@ -4219,3 +4220,13 @@ const struct proc_ns_operations mntns_operations = {
 	.install	= mntns_install,
 	.owner		= mntns_owner,
 };
+
+#ifdef CONFIG_KSU
+int k49_private_mount(struct path *path)
+{
+ int err=security_sb_mount(NULL,path,NULL,MS_PRIVATE|MS_REC,NULL);
+ if (err) return err;
+ if (!may_mount()) return -EPERM;
+ return do_change_type(path,MS_PRIVATE|MS_REC);
+}
+#endif

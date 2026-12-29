@@ -1,0 +1,103 @@
+Starxlz4 Kernel 1.0 RC2 | Exynos 9810 | One UI 9
+Test build for G960F, G960N, G965F, G965N, N960F and N960N.
+No phone boot, battery-life, temperature or performance measurements are available.
+A pre-existing modpost warning remains in the crypto test initialization path.
+
+Installation
+1. Back up the existing Boot partition and keep a copy accessible from recovery.
+2. Flash the Universal ZIP through recovery. It replaces BOOT, including the ramdisk.
+   Alternatively, flash only your exact model's boot.img to Boot.
+3. Start Android. Install the official KernelSU Android Manager and confirm kernel detection. Install the matching Starxlz4 ZIP as a module and reboot.
+4. Open the module WebUI. Turn on Auto under Automation to enable adaptive policies.
+   The kernel uses the default Balanced curve without Auto. No charge limit is added.
+
+App rules
+Enter the exact package name, choose a profile and tap Apply rule.
+Explicit mappings take priority over game detection. With Auto enabled, the service
+checks the foreground activity and power state about every six seconds while awake.
+Screen off selects Eco. High temperature overrides app rules. The manual profile
+returns when no rule applies. Stock restores the base CPU curve. Disable Auto to
+stop the extra policies. Some Android builds may hide foreground or sensor data.
+
+CPU, GPU and thermals
+Performance and Gaming can request a 120 ms CPU demand boost after a load rise.
+Gaming can raise the utilization signal seen by the Mali governor, by at most
+10 percentage points. The existing GPU operating points and thermal limits remain.
+Extra boosts require valid sensor readings and an awake display.
+At 70 C SoC or 40 C battery, positive scheduling boosts are reduced.
+At 80 C SoC or 43 C battery, the service requests Eco and suppresses positive boosts.
+These are software policy thresholds. Hardware safeguards remain in control.
+The screen-off schedutil requests are capped at 1248 MHz on little cores and
+1469 MHz on big cores before the driver resolves the hardware frequency.
+Driver minimums, frequency rounding and other governors may produce different clocks.
+Kernel hints expire after 30 seconds without refresh. Profile and VM settings
+have their own lifecycle and can remain until changed or rebooted.
+
+Memory and sleep
+Auto adjusts swappiness when ZRAM is active, using MemAvailable and memory PSI.
+Adaptive aging folds cold queues earlier under pressure if page reuse is low.
+Fixed aging restores the prior four-queue timing. Classic returns to older LRU behavior.
+This is a custom 4.9 implementation. It does not include full upstream Linux 6.1 MGLRU.
+Suspend time is boottime minus monotonic runtime since boot. It is not a per-core
+idle-state measurement, nor does it measure screen-off time or energy saved.
+
+Recovery
+On boots with saved profiles or Auto, the module records a pending start. If a new
+boot is detected before the marker clears (about 135 seconds after Android reports
+boot completion), saved startup settings and Auto are disabled. An intentional
+quick restart can also trigger this. Inspect settings before clearing safe mode.
+This mechanism depends on KernelSU reaching the module scripts. It cannot recover
+an early kernel panic, restore a previous image or guarantee a successful boot.
+If the phone cannot start, use recovery to restore your previous Boot backup.
+
+RC2 changes and controls
+
+Enable Auto in the Manager's Automation panel for the session engine.
+The service checks power, foreground app, battery and temperatures roughly
+every six seconds while the system is awake. It does not wake a suspended phone.
+
+Daily use
+- Pocket on is a separate session switch. It filters the kernel double-tap
+  and sweep wake paths on recent near reports from the existing proximity sensor.
+  Far and sensor-off reports clear the filter. A near report expires after
+  60 seconds. Android must supply sensor data. The power key, notification wakes
+  and other sources remain available. Test on your panel before relying on it.
+- Night idle uses local time from 23:00 inclusive to 07:00 exclusive with
+  the screen asleep or dozing. It requests Eco, a smaller read-ahead window
+  and a background quota of one CPU-equivalent where supported.
+- Low battery requests Eco at 20% or below during discharge. It releases
+  at 25% or once discharge stops. No charging limit has been introduced.
+- Night, low battery and background quotas can be turned off separately.
+  The background quota uses /dev/cpuctl/background when writable. During
+  gaming and low battery its maximum is two CPUs of aggregate runtime per
+  period. It preserves tighter ROM settings. It does not pin tasks to cores.
+  Auto off restores managed settings. A forced service termination may
+  leave a quota in place until reset or reboot.
+
+Interactive use
+- Gaming is selected by an app rule or Android game detection. It combines
+  the CPU/GPU hints, touch handling, ZRAM policy, storage tuning and background
+  limit. Screen-off, low-battery and thermal controls take priority.
+- The temperature trend projects 12 seconds ahead when valid readings are
+  3 to 18 seconds apart. From 60 C, projected crossing of 70 C triggers early
+  warm handling. This simple trend is not a temperature guarantee.
+- Touch demand windows are 70 ms and 115 ms for rapid successive contacts.
+  On-screen Balanced, Performance and Gaming use them with valid cool sensors.
+- Mali DVFS receives a lower demand estimate after three samples at or below
+  12% utilization. It immediately returns to reported load above this level.
+  Auto with Stock bypasses this extra adjustment.
+- Dynamic read-ahead uses changes in sda read counters. At least 8 completed
+  reads are required for size-based adjustment. The range is 128 to 512 KiB,
+  with 64 KiB during night idle. Driver support and access are required.
+
+Monitoring and audio
+- Drain is the average battery percentage-point loss per hour since the
+  observed discharge started. The first reading needs ten minutes. This is
+  an estimate from the fuel gauge, not an instantaneous power measurement.
+- Wake sources shows up to six kernel counters ranked by cumulative time.
+  If restricted, it tries active Android wake locks instead. Times may overlap.
+- Enable Moro Sound for wired headphones, then choose gain and balance.
+  Balance 20 is centered. Moving toward 0 attenuates the right channel.
+  Moving toward 40 attenuates the left. Apply stereo writes both channels.
+  No Bluetooth or speaker channel balance is claimed.
+
