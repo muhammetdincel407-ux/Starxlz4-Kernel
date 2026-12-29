@@ -6,15 +6,15 @@ Starxlz4 · Samsung Exynos 9810 · Linux 4.9.337 · One UI 6 / 7 / 8 / 9
 
 Starxlz4 brings standard KernelSU 3.3.2 to the Exynos Galaxy S9, S9+ and Note9, including Korean variants. Feature availability depends on the ROM and device drivers.
 
-## What's changed since DS-ACK V1.16
+## Changes from DS-ACK V1.16
 
-- **Performance** — Separate CPU frequency curves for the Cortex-A55 and Exynos M3 clusters, adaptive touch boost and temperature-aware gaming profiles.
-- **Memory** — Four-generation page aging, a Linux 5.15 DAMON backport and ZRAM tuning based on memory pressure.
-- **Power** — Screen-off CPU limits, automatic night and low-battery modes, and battery drain monitoring.
-- **Display and audio** — Brightness handling adapted from DS-ACK 1.12, proximity filtering for wake gestures and wired headphone balance.
-- **Controls** — The optional Starxlz4 Manager WebUI provides per-app profiles, GPU frequency controls and thermal history.
+- Replaced KernelSU Next with standard KernelSU 3.3.2.
+- Added separate A55 and M3 CPU frequency curves, adaptive touch boost and GPU idle tuning.
+- Added four-generation memory aging and backported DAMON from Linux 5.15.
+- Restored DS-ACK 1.12 brightness handling for One UI ports.
+- Added an optional Manager for per-app profiles, thermal controls and battery-saving modes.
 
-See the [full changelog](CHANGELOG.md) for implementation details.
+[Full changelog](CHANGELOG.md)
 
 ## Supported devices
 
