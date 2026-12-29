@@ -1,4 +1,4 @@
-Starxlz4 Kernel 1.0 RC3 | Exynos 9810 | One UI 9
+Starxlz4 Kernel 1.0 RC3 | Exynos 9810 | One UI 6 / 7 / 8 / 9
 Test build for G960F, G960N, G965F, G965N, N960F and N960N.
 No phone boot, battery-life, temperature or performance measurements are available.
 A pre-existing modpost warning remains in the crypto test initialization path.
